@@ -1,4 +1,5 @@
 # Cube-Dash-VITA
+<img width="960" height="544" alt="image" src="https://github.com/user-attachments/assets/9e613a5e-4f99-44b9-b1ec-16e1f8ee6400" />
 
 CubeDash is a lightweight 3D arcade game for the PlayStation Vita,
 
