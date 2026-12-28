@@ -13,7 +13,7 @@
 #include <psp2/io/stat.h>
 
 static App app;
-static Store store{{"ux0:data/CubeDash113/a.dat","ux0:data/CubeDash113/b.dat"}};
+static ArcadeStore store{{"ux0:data/CubeDash120/a.dat","ux0:data/CubeDash120/b.dat"}};
 static Run run(0); // Render snapshot only.
 static float demoTime;
 static int battery=-1,port=-1;
@@ -120,13 +120,9 @@ static void campaignGrid(){
         box(x,y,386,59,active?ink:Color{.94f,.875f,.75f});
         if(active)box(x,y,7,59,red);
         if(i==10){center("BACK",y+19,3,fg);continue;}
-        snprintf(buf,sizeof buf,"%02d",i+1);
-        text(buf,x+18,y+18,3,active?paper:teal);
-        text(names[i+4],x+69,y+8,3,fg);
-        if(clearedLevel)strcpy(buf,"CLEAR");
-        else if(locked)snprintf(buf,sizeof buf,"LOCKED    CLEAR %02d",i);
-        else strcpy(buf,"OPEN");
-        text(buf,x+69,y+37,2,active?paper:teal);
+        snprintf(buf,sizeof buf,"LEVEL %02d",i+1);
+        text(buf,x+22,y+19,3,fg);
+        rightText(clearedLevel?"CLEAR":locked?"LOCKED":"OPEN",x+350,y+22,2,active?paper:teal);
         if(clearedLevel)box(x+365,y+13,10,32,active?paper:teal);
     }
     if(store.error)text("SAVE FAILED",40,489,2,red);
@@ -146,9 +142,13 @@ static void results(){
     center(final?"CAMPAIGN COMPLETE!":"LEVEL COMPLETE!",193,7,ink);
     char label[48];
     if(final)strcpy(label,app.mainMode?"MAIN MODE    WELL DONE!":"CLASSIC MODE    WELL DONE!");
-    else if(app.mainMode)snprintf(label,sizeof label,"%02d    %s",app.number(),names[app.run.stage]);
+    else if(app.mainMode)snprintf(label,sizeof label,"LEVEL %02d",app.number());
     else snprintf(label,sizeof label,"CLASSIC    LEVEL %02d",app.number());
     center(label,270,3,teal);
+    if(app.mainMode){
+        snprintf(label,sizeof label,"%u %s BANKED",app.collected,app.collected==1?"COIN":"COINS");
+        center(label,311,2,ink);
+    }
     const char *items[]={"NEXT LEVEL","RETRY LEVEL","LEVELS","MAIN MENU"};
     for(int i=0;i<app.rows();i++){
         int x=app.rowX(i),y=app.rowY(i);
@@ -163,20 +163,18 @@ static void results(){
 static void panel(){
     if(app.screen==Select && app.mainMode){campaignGrid();return;}
     if(app.results()){results();return;}
-    const char *titles[]={"CUBEDASH","LEVELS","SETTINGS","HOW TO","", "PAUSED","FINISH","CLEAR","EXIT"};
-    const char *menu[]={"PLAY","CLASSIC MODE","SETTINGS","EXIT"};
-    const char *settings[]={"MENU SOUND","STEERING","DEAD ZONE","HOW TO PLAY","BACK"};
+    const char *titles[]={"CUBEDASH","LEVELS","SETTINGS","CONTROLS","", "PAUSED","FINISH","CLEAR","GAME OVER","RECORDS","SHOP"};
+    const char *menu[]={"PLAY","CLASSIC MODE","ENDLESS MODE","SHOP","RECORDS","SETTINGS","EXIT"};
+    const char *settings[]={"SOUND","STEERING","DEAD ZONE","CAMERA SHAKE","CONTROLS","BACK"};
     const char *sounds[]={"OFF","LOW","MED","HIGH"};
     const char *inputs[]={"BOTH","D PAD","STICK"};
     const char *pause[]={"RESUME","RESTART","LEVEL SELECT","MAIN MENU"};
-    const char *help[]={"D PAD OR STICK TO STEER","DODGE THE BLACK BLOCKS",
-        "STAY ON THE TRACK","START TO PAUSE","TRIANGLE TO RESTART"};
     const auto &p=app.profile;
     char buf[48];
     box(0,0,432,544,paper);
     box(432,0,5,544,ink);
     box(28,24,40,6,red);box(76,24,18,6,red);
-    text(app.screen==Select?"CLASSIC MODE":app.screen==Paused?(app.mainMode?"MAIN":"CLASSIC"):"CUBE DASH",108,20,2,teal);
+    text(app.screen==Select?"CLASSIC MODE":app.screen==Paused?(app.arcade?"ENDLESS":app.mainMode?"MAIN":"CLASSIC"):"CUBE DASH",108,20,2,teal);
     if(app.screen==Paused){
         if(battery>=0 && battery<=100){
             snprintf(buf,sizeof buf,"%d%%",battery);
@@ -184,18 +182,18 @@ static void panel(){
             box(368,19,32,16,ink);box(400,23,3,8,ink);
             box(371,22,26,10,paper);box(371,22,26*battery/100,10,battery<=15?red:teal);
         }else rightText("NO BATTERY DATA",404,20,2,ink);
-    }else rightText("V1.1.3",404,20,2,ink);
+    }else rightText("V1.2",404,20,2,ink);
     text(titles[app.screen],28,49,7,ink);
     box(28,111,376,2,ink);
     for(int i=0;i<app.rows();i++){
         int y=app.rowY(i);
         bool selected=i==app.choice;
         Color fg=selected?paper:ink;
-        if(selected){box(24,y,386,51,ink);box(24,y,7,51,red);}
+        if(selected){box(24,y,386,app.rowH(),ink);box(24,y,7,app.rowH(),red);}
         const char *name="BACK", *value=nullptr;
         char row[24];
         switch(app.screen){
-            case Menu:name=menu[i];if(!i)value="MAIN MODE";break;
+            case Menu:name=menu[i];if(!i)value="MAIN MODE";if(i==3)value="CUSTOMIZE";break;
             case Select:
                 if(i<4){
                     snprintf(row,sizeof row,"LEVEL 0%d",i+1);
@@ -206,28 +204,86 @@ static void panel(){
             case Settings:
                 name=settings[i];
                 if(i==0)value=port<0?"N A":sounds[p.volume];
+                if(i==3)value=p.shake?"ON":"OFF";
                 if(i==1)value=inputs[p.steering];
                 if(i==2){snprintf(buf,sizeof buf,"%u%%",p.deadzone);value=buf;}
                 break;
-            case Paused:name=pause[i];break;
-            case Quit:name=i?"EXIT GAME":"CANCEL";break;
+            case Paused:name=pause[app.arcade && i==2?3:i];break;
+            case Over:name=i==0?"RETRY":i==1?"RECORDS":"MAIN MENU";break;
+            case Shop:{
+                const Item &item=skins[app.item];
+                if(!i)name="PREVIOUS SKIN";
+                if(i==1)name="NEXT SKIN";
+                if(i==2){
+                    bool owned=p.owned[0]&(1u<<app.item);
+                    if(owned)name=p.equipped[0]==unsigned(app.item)?"EQUIPPED":"EQUIP";
+                    else{
+                        name=p.balance>=item.price?"BUY":"NEED MORE";
+                        snprintf(buf,sizeof buf,"%u COINS",item.price);value=buf;
+                    }
+                }
+                break;
+            }
 
             default:break;
         }
         text(name,46,y+15,3,fg);
         if(value)rightText(value,390,y+15,3,selected?paper:teal);
     }
-    if(app.screen==Help){
-        for(int i=0;i<5;i++)text(help[i],28,146+36*i,2,ink);
-        text("CLEAR LEVELS TO UNLOCK MORE",28,335,2,teal);
-        text("CREATED BY ZEPHYR",28,397,2,ink);
+    if(app.screen==Shop){
+        snprintf(buf,sizeof buf,"%u COINS",p.balance);
+        text(buf,30,139,3,teal);
+        snprintf(buf,sizeof buf,"%02d OF %02d",app.item+1,skinCount);
+        rightText(buf,390,139,2,ink);
+        auto &item=skins[app.item];
+        auto label=[](const char *str,int y,int size){text(str,700-width(str,size)/2,y,size,paper);};
+        label(item.name,87,5);
+        bool owned=p.owned[0]&(1u<<app.item);
+        label(!owned?"PREVIEW":p.equipped[0]==unsigned(app.item)?"EQUIPPED":"OWNED",148,2);
+        for(int i=0;i<skinCount;i++){
+            int x=505+36*i;
+            if(i==app.item)box(x-4,193,32,32,paper);
+            box(x,197,24,24,paints[i]);
+        }
+    }else if(app.screen==Over){
+        const auto &e=app.endless;
+        text(e.newBest?"NEW HIGH SCORE!":"SCORE",30,134,2,e.newBest?red:teal);
+        snprintf(buf,sizeof buf,"%u",e.score(app.run));text(buf,28,168,6,ink);
+        snprintf(buf,sizeof buf,"%u M    %u COINS",e.distance(app.run),e.coins);
+        text(buf,30,241,3,teal);
+    }else if(app.screen==Records){
+        text("ENDLESS",28,135,2,teal);
+        rightText("METRES",305,135,2,teal);rightText("COINS",399,135,2,teal);
+        for(int i=0;i<5;i++){
+            auto r=p.board[i];
+            int y=171+i*40;
+            snprintf(buf,sizeof buf,"%d",i+1);text(buf,28,y,3,i?teal:red);
+            if(!r.points)continue;
+            snprintf(buf,sizeof buf,"%u",r.points);text(buf,64,y,3,ink);
+            snprintf(buf,sizeof buf,"%u",r.meters);rightText(buf,305,y,2,ink);
+            snprintf(buf,sizeof buf,"%u",r.coins);rightText(buf,399,y,2,ink);
+        }
+        snprintf(buf,sizeof buf,"%u %s    BEST %u M",p.runs,p.runs==1?"RUN":"RUNS",p.farthest);
+        text(buf,28,388,2,teal);
+    }else if(app.screen==Controls){
+        const char *steer[]={"D PAD OR LEFT STICK","D PAD","LEFT STICK"};
+        const char *buttons[]={steer[p.steering],"START","TRIANGLE"};
+        const char *actions[]={"STEER","PAUSE OR RESUME","RESTART LEVEL"};
+        for(int i=0;i<3;i++){
+            text(actions[i],28,144+90*i,2,teal);
+            text(buttons[i],28,171+90*i,3,ink);
+        }
     }else if(app.screen==Settings){
         text("LEFT OR RIGHT TO CHANGE",28,438,2,teal);
         text("TAP A ROW TO CYCLE",28,465,2,teal);
     }else if(app.screen==Select){
         text("CONTINUE FROM ANY LEVEL",28,448,2,teal);
     }else if(app.screen==Paused){
-        snprintf(buf,sizeof buf,"LEVEL %02d    %u M",app.number(),app.distance());
+        if(app.arcade){
+            text("RESTART OR EXIT LOSES",28,338,2,red);
+            text("UNBANKED COINS",28,367,2,red);
+            snprintf(buf,sizeof buf,"%u M    %u COINS",app.endless.distance(app.run),app.endless.coins);
+        }else snprintf(buf,sizeof buf,"LEVEL %02d    %u M",app.number(),app.distance());
         text(buf,28,399,3,teal);
     }
     box(28,493,376,2,ink);
@@ -235,10 +291,22 @@ static void panel(){
 }
 static void hud(){
     char buf[40];
+    if(app.arcade){
+        auto &e=app.endless;
+        box(0,0,960,66,paper);
+        snprintf(buf,sizeof buf,"%u M",e.distance(run));text(buf,24,23,3,teal);
+        snprintf(buf,sizeof buf,"%u",e.score(run));center(buf,16,5,ink);
+        snprintf(buf,sizeof buf,"%u COINS",e.coins);rightText(buf,936,23,3,app.flash?red:teal);
+        return;
+    }
     box(0,0,960,7,ink);
     box(0,0,int(960*app.progress()),7,red);
     snprintf(buf,sizeof buf,"LEVEL %02d",app.number());
     text(buf,24,29,3,ink);
+    if(app.mainMode){
+        snprintf(buf,sizeof buf,"%u OF 3 COINS",app.collected);
+        text(buf,24,61,2,app.flash?red:ink);
+    }
     snprintf(buf,sizeof buf,"%u",app.distance());
     center(buf,25,5,ink);
     snprintf(buf,sizeof buf,"%u%%",int(100*app.progress()));
@@ -261,7 +329,7 @@ static void draw(){
     glLoadIdentity();
     glOrthof(0,960,544,0,-1,1);
     glBegin(GL_QUADS);
-    if(preview && !full && app.screen!=Ending){
+    if(preview && !full && app.screen!=Shop){
         // Striped paper sun above the menu runway.
         for(int y=-72;y<60;y++){
             if(y>6 && (y+2)%12<2+y/16)continue;
@@ -283,16 +351,32 @@ static void draw(){
 }
 
 static void click(){
-    // Short original noise burst with a decaying envelope. No audio asset or thread.
-    if(port<0 || !app.profile.volume || sceAudioOutGetRestSample(port)>0)return;
-    static short pcm[512];
+    if(app.cue==Cue::Silent)app.cue=Cue::Click;
+}
+static void audio(){
+    if(port<0 || !app.profile.volume){app.cue=Cue::Silent;return;}
+    if(app.cue==Cue::Silent || sceAudioOutGetRestSample(port)>0)return;
+    static short pcm[3072];
     unsigned noise=3151;
-    for(int i=0;i<512;i++){
+    float phase=0,low=0;
+    for(int i=0;i<3072;i++){
         noise=noise*1664525u+1013904223u;
-        int v=int(noise>>24)-128;
-        pcm[i]=short(v*int(app.profile.volume)*(512-i)*(512-i)/16384);
+        float t=i/3072.f,n=int(noise>>24)/128.f-1;
+        low+=.17f*(n-low);
+        float hz=0,v=0;
+        switch(app.cue){
+            case Cue::Click:v=n*fmaxf(0,1-6*t)*.45f;break;
+            case Cue::Crash:v=.49f*n+low;hz=170-140*t;break;
+            case Cue::Coin:hz=1050+940*t;break;
+            case Cue::Purchase:hz=410+1690*t*t;break;
+            case Cue::Finish:hz=240+920*sqrtf(t);v=low*.25f;break;
+            default:break;
+        }
+        phase+=hz*.0001308997f;
+        pcm[i]=short((v+.53f*sinf(phase))*(1-t)*app.profile.volume*4700);
     }
     sceAudioOutOutput(port,pcm);
+    app.cue=Cue::Silent;
 }
 static Action button(unsigned press){
     if(press&SCE_CTRL_TRIANGLE)return Restart;
@@ -321,8 +405,12 @@ static int tap(){
 }
 int main(){
     sceIoMkdir("ux0:data",0777);
-    sceIoMkdir("ux0:data/CubeDash113",0777);
-    app.profile=loadProfile(store,Files<4>{{"ux0:data/CubeDash110/a.dat","ux0:data/CubeDash110/b.dat"}});
+    sceIoMkdir("ux0:data/CubeDash120",0777);
+    app.profile=migrate(store,
+        Store{{"ux0:data/CubeDash113/a.dat","ux0:data/CubeDash113/b.dat"}},
+        Store{{"ux0:data/CubeDash112/a.dat","ux0:data/CubeDash112/b.dat"}},
+        Files<14>{{"ux0:data/CubeDash111/a.dat","ux0:data/CubeDash111/b.dat"}},
+        Files<4>{{"ux0:data/CubeDash110/a.dat","ux0:data/CubeDash110/b.dat"}});
     vglInitExtended(640*1024,960,544,8*1024*1024,SCE_GXM_MULTISAMPLE_NONE);
     vglWaitVblankStart(GL_TRUE);
     initLighting();
@@ -333,10 +421,11 @@ int main(){
         panelInfo={};panelInfo.maxAaX=1919;panelInfo.maxAaY=1087;
     }
     sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT,SCE_TOUCH_SAMPLING_STATE_START);
-    port=sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN,512,48000,SCE_AUDIO_OUT_MODE_MONO);
+    port=sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN,3072,48000,SCE_AUDIO_OUT_MODE_MONO);
     MenuInput input;
     draw();
     auto last=sceKernelGetProcessTimeWide();
+    app.seed=unsigned(last);
     auto nextBattery=last;
     unsigned saveWait=0;
     while(!app.exit){
@@ -355,6 +444,7 @@ int main(){
         if(key!=None && old!=Play && key!=Restart)click();
         float s=samples>0?app.steer(pad.lx,pad.buttons&SCE_CTRL_LEFT,pad.buttons&SCE_CTRL_RIGHT):0;
         app.advance(app.screen!=old || key==Restart?0:dt,s);
+        audio();
         if(app.screen==Paused){
             if(old!=Paused || now>=nextBattery){
                 battery=scePowerGetBatteryLifePercent();

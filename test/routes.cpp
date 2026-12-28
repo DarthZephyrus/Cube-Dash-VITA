@@ -33,12 +33,15 @@ static bool trace(App &campaign,int stage,int hold,float margin){
                 if(p.r.won){
                     // Replay the successful route through the actual 60 Hz input loop.
                     assert(campaign.screen==Play && campaign.run.stage==stage);
+                    auto wallet=campaign.profile.balance;
                     int frames=hold*60/100;
                     for(int f=0;f<(step+1)*frames && !campaign.run.won;f++){
                         int key=p.moves[f/frames];
                         campaign.advance(f%3==0?16666:16667,campaign.steer(128,key<0,key>0));
                     }
                     assert(campaign.run.won && campaign.profile.cleared[stage]);
+                    assert(hold!=10 || campaign.collected==3);
+                    assert(campaign.profile.balance==wallet+campaign.collected);
                     for(int i=0;i<15;i++)campaign.advance(100000,0);
                     if(stage<13){
                         assert(campaign.screen==Complete && campaign.unlocked(stage-3));

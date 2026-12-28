@@ -107,12 +107,14 @@ static void shadow(float l,float r,float z,float e){
         triangle(inner[i],outer[j],inner[j]);
     }
 }
+constexpr Color paints[]={{1,0,0},{0,.82,.77},{.73,1,.03},{.1,.12,.23},{.71,.14,1},
+    {.38,.87,1},{1,.42,.01},{1,.1,.48},{.1,1,.5},{.09,.29,1},{.22,.04,.48}};
 static void cube(Point p,bool player){
     float w=player?.5f:1,l=p.x-w,r=p.x+w,t=p.y+.5f,b=p.y-.5f;
     float z=p.z-.5f,e=p.z+.5f,d=z-run.p.z+10;
     if(d<.4f || d>135)return;
     if(b>=.5f && d<150)shadow(l,r,z,e);
-    Color color=player?Color{1,0,0}:Color{0,0,0};
+    Color color=player?paints[app.skin()]:Color{0,0,0};
     float gloss=player?1:0;
     quad({l,t,z},{r,t,z},{r,t,e},{l,t,e},up,color,gloss);
     quad({l,b,z},{r,b,z},{r,t,z},{l,t,z},front,color,gloss);
@@ -121,6 +123,7 @@ static void cube(Point p,bool player){
         quad({x,b,z},{x,b,e},{x,t,e},{x,t,z},x==l?leftN:rightN,color,gloss);
     }
 }
+#include "effects.h"
 static void world(bool preview){
     count=0;
     glEnable(GL_DEPTH_TEST);
@@ -140,13 +143,14 @@ static void world(bool preview){
             cube({i%2?4.f:-4.f,1,z},false);
             if(i%2==0)cube({-1.8f,1,z},false);
         }
-        cube({run.p.x+1.1f,1,run.p.z+2.f},true);
+        avatar({run.p.x+1.1f,1,run.p.z+2.f},false);
         // Off-axis projection centers the vanishing point in the exposed pane.
         for(int i=0;i<count;i++)mesh[i].pos.x+=.138f*mesh[i].pos.z;
     }else{
-        const Level &map=levels[run.stage];
+        const Level &map=app.arcade?app.endless.map:levels[run.stage];
         for(int i=0;i<map.count;i++)cube(map.blocks[i],false);
-        cube(run.p,true);
+        tokens();
+        avatar(run.p,run.delay && !run.won);
     }
     if(program){
         glUseProgram(program);

@@ -36,6 +36,7 @@ void edgeTests(int n,float side){
     }
 }
 int main(){
+    arcadeTests();
     interfaceTests();profileTests();resultTests();
     App classic;classic.action(Down);classic.action(Enter);classic.action(Enter);
     MenuInput boot;

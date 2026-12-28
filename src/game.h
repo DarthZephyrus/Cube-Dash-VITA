@@ -28,13 +28,13 @@ struct Run {
         }
     }
     // A tick is one Unity fixed update. Return true when the scene expires.
-    bool tick(float steer){
+    bool tick(float steer){return tickMap(steer,levels[stage],.8f);}
+    bool tickMap(float steer,const Level &map,float acceleration){
         if(delay) return --delay==0;
-        const Level &map=levels[stage];
         vx=(vx+1.2f*steer)*.99f;
         // Extra neutral damping for the Vita stick and D-pad.
         if(steer==0 && p.y==1) vx*=.95f;
-        vz=(vz+.8f)*.99f;
+        vz=(vz+acceleration)*.99f;
         vy=(vy-.0981f)*.99f;
         if(p.y==1 && fabsf(p.x)<=edge){
             float friction=1-.02943f/hypotf(vx,vz);

@@ -1,7 +1,7 @@
 VITA_CXX := arm-vita-eabi-g++
 HOST_CXX ?= g++
 BUILD := build
-VPK := $(BUILD)/CubeDash-1.1.3.vpk
+VPK := $(BUILD)/CubeDash-1.20.vpk
 ASSETS := sce_sys/icon0.png sce_sys/pic0.png $(addprefix sce_sys/livearea/contents/,bg.png startup.png template.xml)
 HEADERS := $(wildcard src/*.h src/*.inc)
 GL_SOURCES := $(shell find gl/source -type f \( -name '*.h' -o -name '*.c' -o -name '*.cpp' \))
@@ -29,7 +29,7 @@ $(BUILD)/eboot.bin: $(BUILD)/dash.elf
 	vita-make-fself -s $(BUILD)/dash.velf $@
 
 $(BUILD)/param.sfo: Makefile | $(BUILD)
-	vita-mksfoex -s TITLE_ID=CDSH00006 -s APP_VER=01.13 "CubeDash 1.1.3" $@
+	vita-mksfoex -s TITLE_ID=CDSH00007 -s APP_VER=01.20 "CubeDash" $@
 
 $(VPK): $(BUILD)/eboot.bin $(BUILD)/param.sfo $(ASSETS)
 	vita-pack-vpk -s $(BUILD)/param.sfo -b $< $(foreach f,$(ASSETS),-a $(f)=$(f)) $@

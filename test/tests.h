@@ -75,7 +75,7 @@ static void interfaceTests(){
     assert(!retry.dirty && retry.run.p.z==0);
     retry.advance(100000,0);assert(retry.reveal==.5f);
     retry.advance(100000,0);assert(retry.reveal==1);
-    for(Screen screen:{Menu,Select,Settings,Help,Ending,Complete,Paused,Quit}){
+    for(Screen screen:{Menu,Select,Settings,Controls,Ending,Complete,Paused}){
         a.go(screen);
         for(int i=0;i<a.rows();i++){
             int y=a.rowY(i),x=a.rowX(i),w=a.rowW(),h=a.rowH();
@@ -85,7 +85,7 @@ static void interfaceTests(){
         a.action(Up);assert(a.choice==a.rows()-1);
         a.action(Down);assert(a.choice==0);
     }
-    a.go(Menu,2);a.action(Enter);assert(a.screen==Settings);
+    a.go(Menu,5);a.action(Enter);assert(a.screen==Settings);
     a.action(Right);assert(a.profile.volume==3 && a.dirty);
     a.action(Enter);assert(!a.profile.volume);
     a.action(Down);a.action(Enter);
@@ -96,8 +96,8 @@ static void interfaceTests(){
     assert(a.profile.deadzone==10 && a.steer(135,false,false)==0);
     for(int i=0;i<6;i++)a.action(Right);
     assert(a.profile.deadzone==10);
-    a.action(Back);assert(a.screen==Menu && a.choice==2);
-    a.action(Up);a.action(Enter);
+    a.action(Back);assert(a.screen==Menu && a.choice==5);
+    a.choice=1;a.action(Enter);
     assert(a.screen==Select && !a.mainMode);
     for(int i=0;i<4;i++){
         a.choice=i;a.action(Enter);assert(a.screen==Play && a.run.stage==i);
@@ -109,9 +109,12 @@ static void interfaceTests(){
         a.action(Start);a.action(Down);a.action(Enter);assert(a.screen==Play && a.run.p.z==0);
         a.action(Start);a.choice=2;a.action(Enter);assert(a.screen==Select);
     }
-    a.action(Back);a.choice=3;a.action(Enter);assert(a.screen==Quit);
-    a.action(Enter);assert(!a.exit && a.screen==Menu);
-    a.action(Enter);a.action(Down);a.action(Enter);assert(a.exit);
+    a.action(Back);
+    assert(a.screen==Menu && a.rows()==7);
+    a.choice=a.hit(100,a.rowY(6)+20);
+    assert(a.choice==6);
+    a.action(Enter);
+    assert(a.exit);
 }
 static void resultTests(){
     App a;
@@ -134,6 +137,92 @@ static void resultTests(){
     a.dirty=false;a.run.won=true;a.run.delay=150;a.advance(10000,0);
     assert(!a.dirty && a.profile.cleared[4]==1);
     a.go(Ending);a.action(Back);assert(a.screen==Select);
-    a.go(Settings,3);a.action(Enter);assert(a.screen==Help);
-    a.action(Back);assert(a.screen==Settings && a.choice==3);
+    a.go(Settings,4);a.action(Enter);assert(a.screen==Controls);
+    a.action(Back);assert(a.screen==Settings && a.choice==4);
+}
+
+static void arcadeTests(){
+    App attempt;attempt.begin(4);attempt.run.p=mainCoins[0][0];
+    attempt.advance(30000,0);assert(attempt.collected==1);
+    attempt.action(Restart);assert(!attempt.collected && !attempt.profile.balance);
+    attempt.begin(0);attempt.run.p=mainCoins[0][0];attempt.advance(10000,0);
+    assert(!attempt.collected && !attempt.profile.balance);
+    char dir[]="/tmp/cubedash-arcade-XXXXXX";
+    assert(mkdtemp(dir));
+    std::string root=dir,a=root+"/a",b=root+"/b",c=root+"/c",d=root+"/d";
+    Store legacy{{a.c_str(),b.c_str()}};
+    ArcadeStore saves{{c.c_str(),d.c_str()}};
+    Profile old;
+    old.volume=1;old.steering=2;old.deadzone=25;
+    old.scores[4]=495;old.distance[2]=892;old.cleared[9]=1;old.line[7]=431;
+    assert(legacy.save(old));
+    App app;
+    app.profile=migrate(saves,legacy,legacy,{{a.c_str(),b.c_str()}},{{a.c_str(),b.c_str()}});
+    assert(!memcmp(&old,&app.profile,sizeof old));
+    for(Screen page:{Shop,Records,Over,Menu,Settings}){
+        app.go(page);
+        for(int i=0;i<app.rows();i++)assert(app.hit(app.rowX(i)+50,app.rowY(i)+10)==i);
+    }
+    app.go(Settings,3);app.action(Enter);assert(!app.profile.shake);
+    app.go(Menu,2);app.action(Enter);assert(app.arcade);
+    auto &e=app.endless;
+    Point coin=e.gates[0].coins[0];
+    assert(e.pickup(coin) && !e.pickup(coin));
+    app.action(Restart);assert(!e.coins && !app.profile.balance);
+    for(int i=0;i<1000 && !app.run.delay;i++)app.advance(16667,0);
+    assert(app.run.delay && e.paid && app.profile.runs==1);
+    app.action(Restart);
+    for(int i=0;i<1500;i++){
+        auto &g=e.gates[app.run.p.z>e.gates[0].z+10];
+        float x=(g.center-app.run.p.x)*3.5f-app.run.vx*.32f;
+        app.advance(16667,std::clamp(x,-1.f,1.f));
+    }
+    assert(!app.run.delay && e.coins>=6);
+    for(int i=0;i<500 && app.screen==Play;i++)app.advance(16667,1);
+    assert(app.screen==Over && e.newBest && app.profile.balance==e.coins);
+    app.action(Down);app.action(Enter);assert(app.screen==Records);
+    app.action(Back);assert(app.screen==Over);
+    app.run.delay=1;app.profile.settle(e,app.run);
+    assert(app.profile.runs==2 && app.profile.balance==e.coins);
+    app.action(Back);app.action(Down);app.action(Enter);assert(app.screen==Shop);
+    app.action(Right);app.choice=2;app.action(Enter);app.action(Enter);
+    assert(app.profile.balance==e.coins-6 && app.profile.equipped[0]==1);
+    assert(!app.profile.equip(10));
+    assert(saves.save(app.profile));
+    Player p=migrate(saves,legacy,legacy,{{a.c_str(),b.c_str()}},{{a.c_str(),b.c_str()}});
+    assert(!memcmp(&p,&app.profile,sizeof p) && !memcmp(&old,&p,sizeof old));
+    assert(p.board[0].points==e.score(app.run) && p.board[1].points>0);
+    assert(p.equip(0) && p.equip(1) && p.balance==e.coins-6);
+    p.balance=500;
+    for(int i=0;i<skinCount;i++)assert(p.equip(i));
+    p.owned[1]=63;p.equipped[1]=5; // Original 1.20 profile
+    assert(saves.save(p));
+    Player check=saves.load();assert(!memcmp(&p,&check,sizeof p));
+    for(auto file:{a,b,c,d})remove(file.c_str());
+    rmdir(dir);
+    unsigned gates=0;
+    for(int seed=1;seed<=128;seed++){
+        app.seed=seed*7301;app.startEndless();
+        auto &r=app.run;
+        float speed=0;
+        while(e.distance(r)<10000){
+            Gate &g=e.gates[0];
+            assert(g.count<=14 && g.prizes==1 && e.map.count<=112);
+            assert(fabsf(g.center-e.gates[1].center)<=3.61f);
+            assert(e.gates[1].z-g.z>=63.99f);
+            float target=e.gates[r.p.z>g.z+10].center;
+            float x=(target-r.p.x)*3.5f-r.vx*.32f;
+            assert(e.thrust(r)>=speed && e.thrust(r)<=.961f);
+            speed=e.thrust(r);
+            if(seed<=64)app.advance(16667,std::clamp(x,-1.f,1.f));
+            else{
+                float error=target-r.p.x-r.vx*.139f;
+                app.advance(100000,error>.75f?1:error<-.75f?-1:0);
+            }
+            assert(!r.delay && app.screen==Play);
+        }
+        assert(speed>.959f && r.vz>91 && (seed>64 || e.coins>(e.serial-5)/3));
+        gates+=e.serial-5;
+    }
+    printf("Arcade passed: 128 routes of 10 km, %u gates, saves and shop OK\n",gates);
 }

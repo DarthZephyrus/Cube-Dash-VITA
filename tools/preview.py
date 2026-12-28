@@ -46,17 +46,31 @@ int main(){
  battery=93;port=1;
  for(auto &v:app.profile.cleared)v=1;
  demoTime=.4f;
- for(int i=0;i<12;i++){
+ for(int i=0;i<19;i++){
+    app.profile.steering=i==8?2:0;
     app.mainMode=i<9 || i==10;
     for(int j=4;j<14;j++){
         app.profile.cleared[j]=i==1 && j>6?0:1;
         app.profile.distance[j]=i==1 && j>6?0:unsigned(levels[j].end.z-3);
     }
     app.run=Run(i==6?13:i==11?3:app.mainMode?6:0);
-    Screen pages[]={Menu,Select,Settings,Help,Play,Paused,Ending,Complete,Quit,Select,Select,Ending};
+    Screen pages[]={Menu,Select,Settings,Controls,Play,Paused,Ending,Complete,Controls,Select,Select,Ending,Play,Shop,Shop,Over,Records,Paused,Play};
     app.go(pages[i],i==1?3:0);
     app.reveal=1;
     app.run.p.z=136;
+    if(i>=12){
+        app.startEndless();
+        app.run.p.z=83;app.ticks=80;
+        app.endless.coins=0;
+        app.profile.balance=23;
+        if(i==14){app.begin(4);app.run.p.z=112;app.run.p.x=-1.2f;pages[i]=Play;}
+        if(i==13 || i==14){app.item=5;}
+        if(i==15){
+            app.run.delay=100;app.profile.settle(app.endless,app.run);
+        }
+        if(i==18)app.run.delay=81;
+        app.go(pages[i],i==13?2:0);app.reveal=1;
+    }
     vertices=0;draw();
     maxVertices=std::max(vertices,maxVertices);
     fprintf(stderr,"%d vertices %d bytes %d\n",i,vertices,vertices*88);
@@ -75,3 +89,12 @@ with tempfile.TemporaryDirectory() as temp:
   data=p.stdout[i*544*2880:(i+1)*544*2880]
   Path('build/previews/screen%d.png'%i).write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',960,544,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b''.join(b'\0'+data[j:j+2880] for j in range(0,len(data),2880))))+chunk(b'IEND',b''))
  p.check_returncode()
+ screens=[0,12,13,14,15,16,2,18]
+ rows=[]
+ for y in range(4*272):
+  line=bytearray([0])
+  for i in screens[y//272*2:y//272*2+2]:
+   start=(544*i+2*(y%272))*2880
+   for x in range(start,start+2880,6):line.extend(p.stdout[x:x+3])
+  rows.append(line)
+ Path('build/Arcade.png').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',960,1088,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(b''.join(rows)))+chunk(b'IEND',b''))
