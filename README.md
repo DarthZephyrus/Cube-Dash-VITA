@@ -11,19 +11,6 @@ Originally developed from one of my older repos in Unity in 2021, The game has b
 3. Install it using VitaShell.
 4. Launch CubeDash from the LiveArea.
 
-## Development Roadmap
-
-- [x] Native PS Vita port
-- [] Animated menus and quality-of-life improvements
-- [ ] Expanded campaign
-- [ ] Persistent progression and personal records
-- [ ] Endless Mode
-- [ ] Collectible coins and unlockable cosmetics
-- [ ] New gameplay mechanics and environments
-- [ ] Achievements
-- [ ] Custom level editor
-- [ ] Ghost replays and daily challenges
-
 ## Built With
 
 - C/C++
@@ -36,9 +23,7 @@ The native source code is available in this repository. Detailed build instructi
 
 ## Acknowledgements
 
-- **VitaSDK** — for making native PS Vita homebrew development possible.
-- **vitaGL** — for providing the graphics library used by the game.
-- **OpenAI Codex** — for assisting with the native port and continued development.
+This port was entirely vibecoded with OpenAI Codex, but the game was originally made by me (see my other repo linking to the original game)
 
 ## License
 
