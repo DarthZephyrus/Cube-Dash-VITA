@@ -1,7 +1,10 @@
 #!/bin/sh
 set -eu
-src=${VGL_SRC:-$HOME/vita-dev/toolkit/vitaGL}
-mkdir -p gl
-(cd "$src" && tar --exclude='*.o' -cf - source Makefile COPYING COPYING.LESSER) | tar -xf - -C gl
-sed -i 's/$(shell git rev-parse --short HEAD)/local/' gl/Makefile
-make -C gl -B -j4 NO_SPLASHSCREEN=1 NO_DEBUG=1 ENABLE_LEGACY_PIPELINE=1
+cd "$(dirname "$0")/.."
+# Compile the bundled vitaGL in isolation. Never install into VitaSDK.
+mkdir -p build
+work=$(mktemp -d build/vitagl.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+cp -R gl/Makefile gl/source "$work/"
+"${MAKE:-make}" -C "$work" -B NO_SPLASHSCREEN=1 NO_DEBUG=1 ENABLE_LEGACY_PIPELINE=1
+mv "$work/libvitaGL.a" build/libvitaGL.a

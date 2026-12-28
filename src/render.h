@@ -121,7 +121,7 @@ static void cube(Point p,bool player){
         quad({x,b,z},{x,b,e},{x,t,e},{x,t,z},x==l?leftN:rightN,color,gloss);
     }
 }
-static void world(){
+static void world(bool preview){
     count=0;
     glEnable(GL_DEPTH_TEST);
     Color road=roads[run.stage];
@@ -133,9 +133,21 @@ static void world(){
             quad({x,-.5,z},{x,.5,z},{x,.5,e},{x,-.5,e},x<0?leftN:rightN,road);
         }
     }
-    const Level &map=levels[run.stage];
-    for(int i=0;i<map.count;i++)cube(map.blocks[i],false);
-    cube(run.p,true);
+    if(preview){
+        // Loop the scenery behind the panel without ticking the live run.
+        for(int i=0;i<10;i++){
+            float z=i*16.f-8;
+            cube({i%2?4.f:-4.f,1,z},false);
+            if(i%2==0)cube({-1.8f,1,z},false);
+        }
+        cube({run.p.x+1.1f,1,run.p.z+2.f},true);
+        // Off-axis projection centers the vanishing point in the exposed pane.
+        for(int i=0;i<count;i++)mesh[i].pos.x+=.138f*mesh[i].pos.z;
+    }else{
+        const Level &map=levels[run.stage];
+        for(int i=0;i<map.count;i++)cube(map.blocks[i],false);
+        cube(run.p,true);
+    }
     if(program){
         glUseProgram(program);
         Color f=fogs[run.stage];

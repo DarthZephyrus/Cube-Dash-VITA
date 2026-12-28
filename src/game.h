@@ -1,9 +1,10 @@
 #pragma once
 #include <math.h>
 struct Point {float x,y,z;};
-struct Level {Point spawn,end; int count; Point blocks[54];};
+struct Level {Point spawn,end; int count; Point blocks[112];};
 static const Level levels[]={
 #include "levels.inc"
+#include "main.inc"
 };
 struct Run {
     int stage;

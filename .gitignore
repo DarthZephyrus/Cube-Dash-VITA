@@ -14,3 +14,12 @@ param.sfo
 
 # VS Code
 .vscode/
+
+# VitaSDK, host tests and local preview output
+/build/
+*.o
+*.a
+*.elf
+*.d
+/routes
+__pycache__/

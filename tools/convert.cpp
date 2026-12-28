@@ -1,4 +1,4 @@
-// Host utility. Build with g++ -O2 convert.cpp -l:libpng16.so.16 -o convert
+// From the repository root run make artwork.
 #include <algorithm>
 #include <vector>
 #include <cassert>
@@ -62,8 +62,8 @@ void convert(const char*src,const char*dst,int w,int h){
  if(!png_image_write_to_file(&out,dst,0,indices.data(),w,palette.data()))puts(out.message);
 }
 int main(){
- convert("cube.png","sce_sys/icon0.png",128,128);
- convert("track.png","sce_sys/livearea/contents/bg.png",840,500);
- convert("gate.png","sce_sys/livearea/contents/startup.png",280,158);
- convert("poster.png","sce_sys/pic0.png",960,544);
+ convert("artwork/cube.png","sce_sys/icon0.png",128,128);
+ convert("artwork/track.png","sce_sys/livearea/contents/bg.png",840,500);
+ convert("artwork/gate.png","sce_sys/livearea/contents/startup.png",280,158);
+ convert("artwork/poster.png","sce_sys/pic0.png",960,544);
 }

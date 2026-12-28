@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstdio>
 #include <algorithm>
+#include "tests.h"
 void edgeTests(int n,float side){
     Run lip(n),below(n),drift(n),overhang(n);
     lip.p={side*8.001f,.995f,0};
@@ -35,6 +36,8 @@ void edgeTests(int n,float side){
     }
 }
 int main(){
+    interfaceTests();profileTests();resultTests();
+    App classic;classic.action(Down);classic.action(Enter);classic.action(Enter);
     MenuInput boot;
     for(int i=0;i<100;i++)assert(!boot.sample(false,0));
     for(int i=0;i<120;i++)assert(!boot.sample(true,0x4000));
@@ -69,9 +72,19 @@ int main(){
             }
             float steer=(target-race.p.x)*3.5f-race.vx*.32f;
             race.tick(std::clamp(steer,-1.f,1.f));
+            classic.advance(10000,std::clamp(steer,-1.f,1.f));
+            assert(classic.run.p.x==race.p.x && classic.run.p.z==race.p.z);
         }
         printf("Level %d at %.2f %.2f\n",n+1,race.p.x,race.p.z);
         assert(race.won && race.delay==150);
+        assert(classic.profile.cleared[n] && classic.progress()==1);
+        for(int i=0;i<15;i++)classic.advance(100000,0);
+        if(n<3){
+            assert(classic.screen==Complete);
+            classic.action(Enter);
+            assert(classic.run.stage==n+1 && classic.run.p.z==0);
+        }
+        else assert(classic.screen==Ending);
         for(int i=1;i<=150;i++)assert(race.tick(0)==(i==150));
     }
 }
